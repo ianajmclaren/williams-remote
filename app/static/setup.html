@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. Copyright (C) 2026 The Williams Remote contributors. ABSOLUTELY NO WARRANTY - see LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Williams Remote - Setup</title>
+<style>
+  body { margin: 0; background: #101114; color: #f4f4f5; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { margin: 0 0 6px; } h2 { margin-top: 34px; }
+  .card { background: #1b1d22; border-radius: 16px; padding: 18px 20px; margin: 16px 0; }
+  .status { font-weight: 700; font-size: 19px; }
+  .ok { color: #34c759; } .bad { color: #ff9f0a; }
+  textarea { width: 100%; min-height: 120px; box-sizing: border-box; border-radius: 12px; border: 0; padding: 12px;
+    font: 14px ui-monospace, Menlo, monospace; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 12px 22px; cursor: pointer; color: #fff; margin: 10px 10px 0 0; }
+  .save { background: #34c759; } .clear { background: #3a3d45; }
+  ol li { margin: 6px 0; } code { background: #2a2d35; padding: 1px 6px; border-radius: 5px; }
+  a { color: #64a8ff; } small { color: #a1a1aa; }
+  .sc { display: flex; gap: 8px; margin: 8px 0; }
+  .sc input { font: inherit; border: 0; border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .sc .lbl { flex: 1; } .sc .qry { flex: 2; }
+  .sc button { margin: 0; padding: 8px 14px; background: #3a3d45; }
+  .add { background: #5e5ce6; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+  .theme { height: 90px; border-radius: 14px; border: 4px solid transparent; margin: 0; padding: 0; display: flex;
+    align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 15px; text-shadow: 0 1px 3px #000; background-size: cover !important; }
+  .theme.on { border-color: #fff; }
+  .seg { display: flex; gap: 10px; } .seg button { background: #3a3d45; margin: 0; } .seg button.on { background: #fff; color: #000; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Williams Remote setup</h1>
+  <small>For grown-ups. This page isn't linked from the remote itself. Open <code>/setup</code> on the remote's address.
+  It always opens over secure https://. Your browser may warn that the certificate isn't trusted, because it's this box's own certificate. Choose <b>Advanced → Proceed</b>.</small>
+
+  <div class="card">
+    <div>YouTube sign-in for the choices:</div>
+    <div class="status" id="status">Checking…</div>
+    <small>Signed in = the thumbnails match what your TV suggests. Without it you get YouTube's general suggestions.</small>
+  </div>
+
+  <h2>Sign in with your YouTube account</h2>
+  <ol>
+    <li>On a computer, open a <b>private / incognito window</b> in Chrome.</li>
+    <li>Go to <b>youtube.com</b> and sign in with the <b>same account (and same profile/channel) as the TV</b>.</li>
+    <li>Open Developer Tools: <b>View → Developer → Developer Tools</b> (Mac) or <b>F12</b> (Windows), then click the <b>Network</b> tab.</li>
+    <li>In the Network tab, tick <b>Disable cache</b> and click the <b>Doc</b> filter. Then reload the page.</li>
+    <li>Right-click the row named <b>www.youtube.com</b> → <b>Copy</b> → <b>Copy as cURL</b> (pick the "bash" one if offered).</li>
+    <li>Paste it all below and press <b>Save</b>. The remote picks out the cookie by itself.</li>
+    <li><b>Close the private window without signing out</b>. Signing out cancels the cookie.</li>
+  </ol>
+  <textarea id="cookie" placeholder="Paste the Copy as cURL text (or just the cookie value) here" autocomplete="off" spellcheck="false"></textarea>
+  <button class="save" id="save">Save</button>
+  <button class="clear" id="clear">Sign out</button>
+  <p id="msg"></p>
+  <small>The cookie works like a password for that YouTube account. It's stored only on the computer running the remote and is never shown again here.
+  If the choices stop matching the TV after a few weeks, repeat these steps.</small>
+
+  <h2>Look</h2>
+  <p><b>Background</b></p>
+  <div class="themes" id="themes"></div>
+  <p><input type="file" id="bgfile" accept="image/jpeg,image/png,image/webp" hidden>
+  <button class="add" id="bgpick">Use my own photo…</button> <small>JPEG, PNG or WebP, up to 12 MB. It's darkened a little so the buttons stay easy to read.</small></p>
+  <p><b>Thumbnail size</b></p>
+  <div class="seg" id="tiles">
+    <button data-t="small">Small</button><button data-t="medium">Medium</button><button data-t="large">Large</button>
+  </div>
+  <p id="lookmsg"></p>
+
+  <h2>Shortcut buttons</h2>
+  <p>These show as purple buttons along the top of the remote. Each one runs a search, so he can scroll through what comes up.
+  <b>Button text</b> is what he sees. <b>Search for</b> is what gets searched.</p>
+  <div id="shortcuts"></div>
+  <button class="add" id="addsc">+ Add shortcut</button>
+  <button class="save" id="savesc">Save shortcuts</button>
+  <p id="scmsg"></p>
+
+  <h2>Recent searches</h2>
+  <p>The remote remembers his last 12 searches, so he can tap them instead of typing. <span id="recentlist"></span></p>
+  <button class="clear" id="clearrecent">Clear recent searches</button>
+
+  <h2>TVs</h2>
+  <p>To switch, add or rename TVs, open the remote and <b>hold the TV icon</b> (top right) for 2 seconds.</p>
+  <p><a href="/">← Back to the remote</a></p>
+
+  <h2>About</h2>
+  <small>Williams Remote is free software, released under the GNU General Public License version 3 or later.
+  It comes with <b>absolutely no warranty</b>. You use it at your own risk. See the LICENSE file that came with it.<br>
+  It is an independent hobby project. It isn't made, endorsed or supported by YouTube, Google, Raspberry Pi or any TV maker,
+  and it uses unofficial YouTube interfaces that may change or stop working at any time. YouTube is a trademark of Google LLC.</small>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+function show(d) {
+  if (d.error && !('signed_in' in d)) { $('status').textContent = d.error; $('status').className = 'status bad'; return; }
+  if (d.signed_in) { $('status').textContent = '✓ Signed in'; $('status').className = 'status ok'; }
+  else if (d.has_cookie) { $('status').textContent = 'Cookie saved, but YouTube did not accept it. Try copying it again.'; $('status').className = 'status bad'; }
+  else { $('status').textContent = 'Not signed in'; $('status').className = 'status bad'; }
+}
+async function post(cookie) {
+  $('msg').textContent = 'Saving…';
+  const r = await fetch('/api/cookie', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cookie }) });
+  const d = await r.json().catch(() => ({}));
+  $('msg').textContent = r.ok ? 'Saved.' : (d.error || 'Something went wrong.');
+  if (r.ok) { $('cookie').value = ''; show(d); }
+}
+$('save').onclick = () => post($('cookie').value);
+$('clear').onclick = () => { if (confirm('Sign out? The choices will no longer be personalised.')) post(''); };
+// ---- look ----
+const THEMES = [
+  ['midnight', 'Midnight', '#101114'],
+  ['ocean', 'Ocean', 'linear-gradient(160deg,#06213d,#0b4f6c 55%,#0a7d86)'],
+  ['space', 'Space', 'radial-gradient(1.5px 1.5px at 20px 20px,#fff,transparent),radial-gradient(1px 1px at 70px 50px,#fff,transparent),radial-gradient(ellipse at 70% -10%,#2a3a8f,#0b1030 45%,#05060f)'],
+  ['forest', 'Forest', 'linear-gradient(160deg,#0b1f14,#17432a 55%,#2e6b3c)'],
+  ['sunset', 'Sunset', 'linear-gradient(160deg,#241046,#6d2464 50%,#c8553d)'],
+  ['alphabet', 'Alphabet', 'url("/static/bg-alphabet.svg") 0 0 / 300px auto, #171338'],
+  ['candy', 'Candy', 'linear-gradient(160deg,#3a1c71,#b24d8f 55%,#f08a6c)'],
+];
+let look = {};
+function drawLook() {
+  const box = $('themes'); box.innerHTML = '';
+  const all = THEMES.slice();
+  if (look.custom_background) all.push(['custom', 'My photo', `url("${look.custom_background}") center/cover`]);
+  all.forEach(([id, name, bg]) => {
+    const b = document.createElement('button'); b.className = 'theme' + (look.theme === id ? ' on' : '');
+    b.style.background = bg; b.textContent = name;
+    b.onclick = () => saveLook({ theme: id });
+    box.append(b);
+  });
+  document.querySelectorAll('#tiles button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.t === (look.tile || 'medium'));
+    b.onclick = () => saveLook({ tile: b.dataset.t });
+  });
+}
+async function saveLook(change) {
+  await fetch('/api/appearance', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) });
+  $('lookmsg').textContent = 'Saved - reload the remote on the iPad to see it.';
+  loadSettings();
+}
+$('bgpick').onclick = () => $('bgfile').click();
+$('bgfile').onchange = async () => {
+  const f = $('bgfile').files[0];
+  if (!f) return;
+  $('lookmsg').textContent = 'Uploading…';
+  const r = await fetch('/api/background', { method: 'POST', headers: { 'content-type': f.type }, body: f });
+  const d = await r.json().catch(() => ({}));
+  $('lookmsg').textContent = r.ok ? 'Photo saved - reload the remote on the iPad to see it.' : (d.error || 'Upload failed.');
+  $('bgfile').value = '';
+  loadSettings();
+};
+
+// ---- shortcuts ----
+function scRow(sc = { label: '', query: '' }) {
+  const row = document.createElement('div'); row.className = 'sc';
+  row.innerHTML = '<input class="lbl" maxlength="24" placeholder="Button text, e.g. 🦁 Animals"><input class="qry" maxlength="100" placeholder="Search for, e.g. animal songs for toddlers"><button title="Up">↑</button><button title="Remove">✕</button>';
+  row.querySelector('.lbl').value = sc.label; row.querySelector('.qry').value = sc.query;
+  const [up, del] = row.querySelectorAll('button');
+  up.onclick = () => { if (row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling); };
+  del.onclick = () => row.remove();
+  $('shortcuts').append(row);
+}
+async function loadSettings() {
+  const d = await (await fetch('/api/settings')).json();
+  look = d; drawLook();
+  $('shortcuts').innerHTML = '';
+  (d.shortcuts || []).forEach(scRow);
+  if (!(d.shortcuts || []).length) scRow();
+  $('recentlist').textContent = (d.recent || []).length ? 'Currently: ' + d.recent.join(', ') : 'None yet.';
+}
+$('addsc').onclick = () => scRow();
+$('savesc').onclick = async () => {
+  const shortcuts = [...document.querySelectorAll('.sc')].map((r) => ({ label: r.querySelector('.lbl').value, query: r.querySelector('.qry').value }));
+  const r = await fetch('/api/shortcuts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ shortcuts }) });
+  $('scmsg').textContent = r.ok ? 'Saved - reload the remote on the iPad to see them.' : 'Could not save.';
+  loadSettings();
+};
+$('clearrecent').onclick = async () => { await fetch('/api/recent/clear', { method: 'POST' }); loadSettings(); };
+loadSettings();
+
+fetch('/api/account').then((r) => r.json()).then(show).catch(() => show({ error: 'Server not reachable' }));
+</script>
+</body>
+</html>

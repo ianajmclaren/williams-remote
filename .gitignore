@@ -1,0 +1,22 @@
+# Private data created when the remote is used - never upload these
+app/cookie.txt
+app/tvs.json
+app/tv_link.json
+app/settings.json
+app/background.*
+app/tls_cert.pem
+app/tls_key.pem
+app/*.log
+app/*.log.*
+cookie.txt
+tvs.json
+settings.json
+
+# Installed dependencies
+app/node_modules/
+app/.venv/
+app/package-lock.json
+__pycache__/
+*.pyc
+.DS_Store
+._*

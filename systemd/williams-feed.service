@@ -1,0 +1,15 @@
+[Unit]
+Description=Williams Remote - YouTube suggestions helper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=williams
+WorkingDirectory=/opt/williams-remote
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/bin/sh -c 'exec node feed.mjs'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

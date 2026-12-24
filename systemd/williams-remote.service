@@ -1,0 +1,19 @@
+[Unit]
+Description=Williams Remote - tablet remote server
+After=network-online.target williams-feed.service
+Wants=network-online.target williams-feed.service
+
+[Service]
+User=williams
+WorkingDirectory=/opt/williams-remote
+# Port 80, so the tablet address is simply http://williams-remote.local
+Environment=WR_PORT=80
+Environment=WR_TLS_PORT=443
+Environment=PYTHONUNBUFFERED=1
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ExecStart=/opt/williams-remote/.venv/bin/python server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

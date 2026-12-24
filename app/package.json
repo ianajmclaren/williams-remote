@@ -1,0 +1,14 @@
+{
+  "name": "williams-remote-feed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Suggestions helper for Williams Remote",
+  "scripts": {
+    "start": "node feed.mjs"
+  },
+  "dependencies": {
+    "youtubei.js": "latest"
+  },
+  "license": "GPL-3.0-or-later"
+}

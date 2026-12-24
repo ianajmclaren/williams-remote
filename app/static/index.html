@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. Copyright (C) 2026 The Williams Remote contributors. ABSOLUTELY NO WARRANTY - see LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Williams Remote">
+<meta name="theme-color" content="#101114">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="icon" href="/static/icon-192.png">
+<title>Williams Remote</title>
+<style>
+  :root {
+    --bg: #101114; --panel: #1b1d22; --panel2: #2a2d35; --text: #f4f4f5; --muted: #a1a1aa;
+    --accent: #ff3b30; --ok: #34c759; --pl: #0a84ff; --tile-min: 300px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 18px/1.3 -apple-system, system-ui, sans-serif; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  #scroller { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+
+  .top { flex: none; z-index: 5; background: rgba(12,13,16,.62); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+
+  /* backgrounds (chosen on the setup page) */
+  html { background: #000; }
+  body { background: var(--bg); background-attachment: fixed; }
+  body[data-theme="ocean"]  { background: linear-gradient(160deg, #06213d 0%, #0b4f6c 55%, #0a7d86 100%); }
+  body[data-theme="forest"] { background: linear-gradient(160deg, #0b1f14 0%, #17432a 55%, #2e6b3c 100%); }
+  body[data-theme="sunset"] { background: linear-gradient(160deg, #241046 0%, #6d2464 50%, #c8553d 100%); }
+  body[data-theme="candy"]  { background: linear-gradient(160deg, #3a1c71 0%, #b24d8f 55%, #f08a6c 100%); }
+  body[data-theme="space"]  {
+    background:
+      radial-gradient(1px 1px at 20px 30px, #fff, transparent),
+      radial-gradient(1px 1px at 140px 90px, #cfd8ff, transparent),
+      radial-gradient(1.6px 1.6px at 230px 160px, #fff, transparent),
+      radial-gradient(1px 1px at 320px 40px, #aab, transparent),
+      radial-gradient(2px 2px at 390px 210px, #fff, transparent),
+      radial-gradient(1px 1px at 80px 220px, #dde, transparent),
+      radial-gradient(ellipse at 70% -10%, #2a3a8f 0%, #0b1030 45%, #05060f 100%);
+    background-size: 420px 260px, 420px 260px, 420px 260px, 420px 260px, 420px 260px, 420px 260px, 100% 100%;
+  }
+  body[data-theme="alphabet"] {
+    background: url("/static/bg-alphabet.svg") 0 0 / 1000px 760px repeat, radial-gradient(ellipse at 50% 0%, #2a2160 0%, #171338 60%, #100d26 100%);
+    background-attachment: fixed;
+  }
+  body[data-theme="custom"] {
+    background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), var(--custom-bg, none) center / cover no-repeat, #101114;
+  }
+  /* tile sizes */
+  body[data-tile="small"]  { --tile-min: 200px; }
+  body[data-tile="medium"] { --tile-min: 240px; }
+  body[data-tile="large"]  { --tile-min: 300px; }
+  body[data-tile="small"] .meta b, body[data-tile="medium"] .meta b { font-size: 17px; }
+  header { display: flex; gap: 14px; align-items: center; padding: 14px 16px; }
+  .now { flex: 1; min-width: 0; }
+  .now small { color: var(--muted); display: block; font-size: 14px; }
+  .now b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 20px; }
+
+  button { font: inherit; color: var(--text); border: 0; border-radius: 22px; cursor: pointer; }
+  .big { min-height: 96px; padding: 0 28px; font-size: 24px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
+  .big:active { transform: scale(.96); }
+  .big svg { width: 40px; height: 40px; fill: currentColor; flex: none; }
+  .restart { background: var(--accent); }
+  .pp, .next { background: var(--panel2); min-width: 120px; }
+  .next { display: none; }
+  body.inqueue .next { display: inline-flex; }
+
+  .bar { height: 6px; background: #2a2c33; margin: 0 16px 8px; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
+
+  /* playlist view header */
+
+  main { display: grid; gap: 18px; padding: 8px 16px 40px;
+    grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr)); }
+
+  .tile { background: rgba(27,29,34,.94); border-radius: 22px; overflow: hidden; padding: 0; text-align: left;
+    border: 5px solid transparent; transition: transform .1s; position: relative; }
+  .tile:active { transform: scale(.97); }
+  .tile.playing { border-color: var(--ok); }
+  .tile.sent { border-color: #fff; }
+  .thumb { position: relative; aspect-ratio: 16/9; background: #000; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb em { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,.8);
+    font-style: normal; font-size: 15px; padding: 3px 8px; border-radius: 6px; }
+  .num { position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,.8);
+    font-size: 16px; font-weight: 700; padding: 3px 10px; border-radius: 6px; }
+  .meta { padding: 12px 14px 16px; }
+  .meta b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 19px; }
+  .meta small { color: var(--muted); font-size: 15px; }
+
+  /* playlists look like a stack of cards with a blue side panel */
+  .tile.pl { border-color: transparent; box-shadow: 8px -8px 0 -2px var(--panel2), 16px -16px 0 -4px #23252b; margin: 16px 16px 0 0; }
+  .tile.pl .side { position: absolute; right: 0; top: 0; bottom: 0; width: 34%;
+    background: rgba(10, 132, 255, .88); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 18px; text-align: center; padding: 6px; }
+  .tile.pl .side svg { width: 46px; height: 46px; fill: #fff; }
+  .tile.pl.mix .side { background: rgba(175, 82, 222, .9); }
+
+  /* tab bar + shortcut chips */
+  .tabs { display: flex; gap: 10px; align-items: center; padding: 2px 16px 12px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab, .chip { flex: none; min-height: 64px; padding: 0 22px; font-size: 20px; font-weight: 700; border-radius: 32px;
+    background: var(--panel2); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .tab.on { background: #fff; color: #000; }
+  .tab:active, .chip:active { transform: scale(.96); }
+  .sep { flex: none; width: 2px; height: 40px; background: #3a3d45; margin: 0 4px; }
+  #shortcuts { display: contents; }
+  .chip.short { background: #5e5ce6; }
+  .chip.short.on { background: #fff; color: #000; }
+
+  /* search + results */
+  #respanel { display: none; padding: 4px 16px 0; }
+  body[data-view="search"] #respanel, body[data-view="home"] #respanel, body[data-view="shortcut"] #respanel { display: block; }
+  body:not([data-view="next"]) #grid { display: none; }
+  #searchbox { display: none; }
+  body[data-view="search"] #searchbox { display: block; }
+  #sform { display: flex; gap: 12px; }
+  #q { flex: 1; min-width: 0; font-size: 26px; padding: 0 20px; height: 80px; border-radius: 22px; border: 0; }
+  #sform button { background: var(--accent); min-width: 160px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+  .chips .chip { min-height: 56px; font-size: 19px; font-weight: 600; }
+  .chips.recent .chip { background: #23252b; border: 2px solid #3a3d45; }
+  .chips .label { width: 100%; color: var(--muted); font-size: 15px; margin-top: 4px; }
+  #restitle { font-size: 22px; margin: 18px 0 2px; }
+  #resgrid { padding: 8px 0 40px; }
+  #resmore { grid-column: 1 / -1; height: 1px; }
+
+  /* playlist pop-out */
+  #plpop { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.6);
+    align-items: center; justify-content: center; padding: 24px; }
+  body.plpop #plpop { display: flex; }
+  .sheet { background: #17181c; border-radius: 26px; width: min(820px, 100%); max-height: 100%;
+    display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .sheethead { display: flex; gap: 12px; align-items: center; padding: 18px 18px 14px; border-bottom: 1px solid #2a2d35; }
+  .sheethead .ttl { flex: 1; min-width: 0; }
+  .sheethead .ttl b { display: block; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheethead .ttl small { color: var(--muted); font-size: 15px; }
+  .sheethead .all { background: var(--pl); min-height: 80px; }
+  .sheethead .close { background: var(--panel2); min-height: 80px; min-width: 90px; padding: 0 20px; }
+  .plrows { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 10px 16px; }
+  .prow { width: 100%; display: flex; gap: 14px; align-items: center; text-align: left; background: transparent;
+    padding: 8px; border-radius: 16px; border: 4px solid transparent; }
+  .prow:active { background: #23252b; }
+  .prow.playing { border-color: var(--ok); background: #1f2a22; }
+  .prow .n { flex: none; width: 34px; text-align: center; font-weight: 700; color: var(--muted); font-size: 18px; }
+  .prow .pt { flex: none; position: relative; width: 190px; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #000; }
+  .prow .pt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .prow .pt em { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.8); font-style: normal; font-size: 13px; padding: 2px 6px; border-radius: 5px; }
+  .prow .pm { flex: 1; min-width: 0; }
+  .prow .pm b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 18px; }
+  .prow .pm small { color: var(--muted); font-size: 14px; }
+
+  .msg { text-align: center; color: var(--muted); padding: 40px 20px; grid-column: 1 / -1; font-size: 20px; }
+  #more { grid-column: 1 / -1; height: 1px; }
+
+  .tv { background: transparent; color: var(--muted); width: 64px; min-height: 96px; padding: 0;
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px;
+    border-radius: 18px; position: relative; overflow: hidden; }
+  .tv svg { width: 30px; height: 30px; fill: currentColor; }
+  .tv .fill { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: rgba(255,255,255,.18); }
+  .tv.holding .fill { height: 100%; transition: height 2s linear; }
+  #pairing .cancel { display: none; }
+  body.relinking #pairing .cancel { display: inline-flex; }
+  #picker { display: none; max-width: 620px; margin: 40px auto; padding: 24px; text-align: center; overflow-y: auto; }
+  body.picking .top, body.picking #scroller { display: none !important; }
+  body.picking #picker { display: block; }
+  body.picking #pairing { display: none !important; }
+  .tvrow { display: flex; gap: 10px; align-items: stretch; margin: 14px 0; }
+  .tvrow .pick { flex: 1; background: var(--panel2); justify-content: flex-start; text-align: left; }
+  .tvrow .pick.current { background: var(--ok); }
+  .tvrow .small { background: transparent; color: var(--muted); font-size: 15px; padding: 0 10px; border: 1px solid #3a3d45; border-radius: 16px; }
+  .addtv { background: transparent; color: var(--muted); font-size: 17px; text-decoration: underline; padding: 18px; margin-top: 10px; }
+  #picker .cancel, #pairing .cancel { background: var(--panel2); width: 100%; margin-top: 10px; }
+  #tvname { font-size: 22px !important; letter-spacing: 0 !important; margin: 0 0 4px !important; }
+  #pairing { display: none; max-width: 520px; margin: 60px auto; padding: 24px; text-align: center; }
+  #pairing input { font-size: 32px; letter-spacing: 4px; text-align: center; width: 100%;
+    padding: 18px; border-radius: 16px; border: 0; margin: 20px 0; }
+  #pairing button { background: var(--ok); width: 100%; }
+  body.unpaired .top, body.unpaired #scroller { display: none !important; }
+  body.unpaired #pairing { overflow-y: auto; }
+  body.unpaired #pairing { display: block; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <header>
+    <button class="big restart" id="restart" aria-label="Start again">
+      <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
+      Start again
+    </button>
+    <div class="now"><small id="conn">Connecting…</small><b id="title">&nbsp;</b></div>
+    <button class="big next" id="next" aria-label="Next in playlist">
+      <svg viewBox="0 0 24 24"><path d="M5 5v14l9-7zM15 5h3v14h-3z"/></svg>
+    </button>
+    <button class="big pp" id="pp" aria-label="Play or pause">
+      <svg viewBox="0 0 24 24" id="ppicon"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+    <button class="tv" id="tvbtn" aria-label="Change TV (hold)">
+      <span class="fill"></span>
+      <svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18v12z"/></svg>
+      Hold
+    </button>
+  </header>
+  <div class="bar"><i id="progress"></i></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-v="search">🔍 Search</button>
+    <button class="tab" data-v="home">🏠 Home</button>
+    <button class="tab" data-v="next">▶︎ Up next</button>
+    <span class="sep" id="sep" hidden></span>
+    <div id="shortcuts"></div>
+  </nav>
+</div>
+
+<div id="scroller">
+<div id="respanel">
+  <div id="searchbox">
+    <form id="sform" autocomplete="off">
+      <input id="q" type="search" enterkeyhint="search" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search YouTube">
+      <button class="big">Search</button>
+    </form>
+    <div class="chips" id="sugg"></div>
+    <div class="chips recent" id="recent"></div>
+  </div>
+  <h2 id="restitle"></h2>
+  <main id="resgrid"></main>
+</div>
+<main id="grid"><div class="msg">Start a video on the TV and the choices will appear here.</div></main>
+</div>
+
+<div id="plpop">
+  <div class="sheet" role="dialog" aria-label="Playlist">
+    <div class="sheethead">
+      <div class="ttl"><b id="pltitle"></b><small id="plcount"></small></div>
+      <button class="big all" id="playall"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>Play all</button>
+      <button class="big close" id="plclose" aria-label="Close">✕</button>
+    </div>
+    <div class="plrows" id="plrows"></div>
+  </div>
+</div>
+
+<section id="picker">
+  <h1>Which TV?</h1>
+  <div id="tvlist"></div>
+  <button class="big cancel" id="pickcancel">Back to remote</button>
+  <div><button class="addtv" id="addtv">+ Add a new TV</button></div>
+</section>
+
+<section id="pairing">
+  <h1 id="pairtitle">Link to the TV</h1>
+  <p>On the TV, open YouTube → Settings → <b>Link with TV code</b>, then type the code here.</p>
+  <input id="tvname" autocomplete="off" maxlength="40" placeholder="Name, e.g. Living room or Hotel">
+  <input id="code" inputmode="numeric" autocomplete="off" placeholder="123 456 789 012">
+  <button class="big" id="pairbtn">Link</button>
+  <button class="big cancel" id="paircancel">Cancel</button>
+  <p id="pairmsg"></p>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const PLAY = '<path d="M7 4v16l13-8z"/>';
+const PAUSE = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+const LIST_ICON = '<svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm14-5v8l6-4z"/></svg>';
+
+let loadedFor = null;          // video id the choices grid was built for
+let hasMore = false, loadingMore = false;
+let playing = false;
+const TAP_LOCK_MS = 75;        // ignore taps this long after one is sent (raise to ~400 to block accidental double taps)
+let lockUntil = 0;
+let openList = null;           // playlist currently shown: {id, title, items}
+let lastVideo = null;
+let relinking = false;
+let uiVersion = 0, settingsVersion = 0;   // for auto-refresh         // grown-up asked to link a different TV
+
+async function api(path, body) {
+  const opt = body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
+  return r.json().catch(() => ({}));
+}
+
+function locked() {
+  if (Date.now() < lockUntil) return true;
+  lockUntil = Date.now() + TAP_LOCK_MS;
+  return false;
+}
+
+function markSent(el) {
+  document.querySelectorAll('.tile.sent').forEach((t) => t.classList.remove('sent'));
+  el.classList.add('sent');
+}
+
+function baseTile(item) {
+  const b = document.createElement('button');
+  b.className = 'tile';
+  b.dataset.id = item.id;
+  b.innerHTML = `<div class="thumb"><img loading="lazy" alt=""></div><div class="meta"><b></b><small></small></div>`;
+  b.querySelector('img').src = item.thumb;
+  b.querySelector('b').textContent = item.title;
+  b.querySelector('small').textContent = item.channel || '';
+  return b;
+}
+
+// A normal video in the choices grid
+function videoTile(item) {
+  const b = baseTile(item);
+  if (item.duration) { const em = document.createElement('em'); em.textContent = item.duration; b.querySelector('.thumb').append(em); }
+  b.addEventListener('click', async () => {
+    if (locked()) return;
+    markSent(b);
+    $('title').textContent = item.title;
+    const r = await api('/api/play', { video_id: item.id });
+    // Picked from Search / Home / a shortcut: jump to its "Up next" choices like any other video
+    if (r.ok && view !== 'next') {
+      lastVideo = item.id;
+      showNext();
+    }
+  });
+  return b;
+}
+
+// A playlist or mix in the choices grid - opens it
+function playlistTile(item) {
+  const b = baseTile(item);
+  b.classList.add('pl');
+  if (item.is_mix) b.classList.add('mix');
+  b.dataset.id = 'list:' + item.id;
+  const side = document.createElement('div');
+  side.className = 'side';
+  side.innerHTML = LIST_ICON + '<span></span>';
+  side.querySelector('span').textContent = item.count || 'Playlist';
+  b.querySelector('.thumb').append(side);
+  b.addEventListener('click', () => { if (!locked()) openPlaylist(item); });
+  return b;
+}
+
+const tile = (item) => (item.kind === 'playlist' ? playlistTile(item) : videoTile(item));
+
+// One row in the playlist pop-out
+function playlistRow(item, index) {
+  const b = document.createElement('button');
+  b.className = 'prow'; b.dataset.id = item.id;
+  b.innerHTML = '<span class="n"></span><span class="pt"><img loading="lazy" alt=""></span><span class="pm"><b></b><small></small></span>';
+  b.querySelector('.n').textContent = index + 1;
+  b.querySelector('img').src = item.thumb;
+  if (item.duration) { const em = document.createElement('em'); em.textContent = item.duration; b.querySelector('.pt').append(em); }
+  b.querySelector('b').textContent = item.title;
+  b.querySelector('small').textContent = item.channel || '';
+  b.addEventListener('click', () => { if (!locked()) playFromList(index); });
+  return b;
+}
+
+async function playFromList(index) {
+  if (!openList?.items?.[index]) return;
+  const item = openList.items[index];
+  const list = openList;
+  $('title').textContent = item.title;
+  const r = await api('/api/play', {
+    video_id: item.id,
+    playlist: { id: list.id, title: list.title, ids: list.items.map((i) => i.id) },
+  });
+  closePlaylist();
+  // Act like any other pick: show that video's Up next choices
+  if (r.ok) { lastVideo = item.id; showNext(); }
+}
+
+async function openPlaylist(item) {
+  document.body.classList.add('plpop');
+  $('pltitle').textContent = item.title;
+  $('plcount').textContent = 'Opening…';
+  const rows = $('plrows');
+  rows.innerHTML = '<div class="msg">Opening playlist…</div>';
+  openList = { id: item.id, title: item.title, items: [] };
+  const q = new URLSearchParams({ list_id: item.id });
+  if (item.first_video) q.set('first_video', item.first_video);
+  const data = await api('/api/playlist?' + q);
+  if (openList?.id !== item.id) return;      // closed while loading
+  if (!data.items?.length) { msg(rows, data.error || 'Could not open this playlist.'); $('plcount').textContent = ''; return; }
+  openList.items = data.items;
+  if (data.title) { openList.title = data.title; $('pltitle').textContent = data.title; }
+  $('plcount').textContent = `${data.items.length} video${data.items.length === 1 ? '' : 's'}` + (item.channel ? ' · ' + item.channel : '');
+  rows.innerHTML = '';
+  data.items.forEach((it, i) => rows.append(playlistRow(it, i)));
+  rows.scrollTop = 0;
+  highlight(lastVideo);
+}
+
+function closePlaylist() {
+  document.body.classList.remove('plpop');
+  openList = null;
+  if (view === 'next' && lastVideo && lastVideo !== loadedFor) loadGrid(lastVideo);
+}
+
+async function loadGrid(videoId) {
+  loadedFor = videoId;
+  const grid = $('grid');
+  grid.innerHTML = '<div class="msg">Loading choices…</div>';
+  const data = await api('/api/suggestions?video_id=' + encodeURIComponent(videoId));
+  if (loadedFor !== videoId) return;           // video changed while loading
+  grid.innerHTML = '';
+  if (data.current?.title) $('title').textContent = data.current.title;
+  if (!data.items?.length) { grid.innerHTML = `<div class="msg">${data.error || 'No choices found.'}</div>`; return; }
+  data.items.forEach((it) => grid.append(tile(it)));
+  highlight(lastVideo);
+  hasMore = !!data.has_more;
+  addSentinel();
+  $('scroller').scrollTo({ top: 0 });
+}
+
+function addSentinel() {
+  const s = document.createElement('div'); s.id = 'more'; $('grid').append(s);
+  observer.observe(s);
+}
+
+const observer = new IntersectionObserver(async (entries) => {
+  if (!entries.some((e) => e.isIntersecting) || !hasMore || loadingMore || !loadedFor) return;
+  loadingMore = true;
+  const forId = loadedFor;
+  const data = await api('/api/suggestions?more=1&video_id=' + encodeURIComponent(forId));
+  loadingMore = false;
+  if (forId !== loadedFor) return;
+  $('more')?.remove();
+  (data.items || []).forEach((it) => $('grid').append(tile(it)));
+  hasMore = !!data.has_more;
+  if (hasMore) addSentinel();
+}, { root: document.getElementById('scroller'), rootMargin: '600px' });
+
+function highlight(vid) {
+  document.querySelectorAll('.tile, .prow').forEach((t) => t.classList.toggle('playing', !!vid && t.dataset.id === vid));
+}
+
+async function poll() {
+  try {
+    const s = await api('/api/status');
+    document.body.classList.toggle('unpaired', !s.linked || relinking);
+    document.body.classList.toggle('relinking', relinking && s.linked);
+    document.body.classList.toggle('inqueue', !!s.queue);
+    $('conn').textContent = !s.linked ? 'Not linked'
+      : !s.connected ? `Connecting to ${s.tv_name || 'TV'}… (is YouTube open?)`
+      : s.queue ? `Playlist · ${s.queue.index + 1} of ${s.queue.total}`
+      : 'On the TV' + (s.tv_name ? ' · ' + s.tv_name : '');
+    // Pick up changes without anyone having to close the app:
+    //  - new version of the remote -> reload the page
+    //  - background / shortcuts / tile size changed on the setup page -> re-apply them
+    if (s.ui_version) {
+      if (uiVersion && s.ui_version !== uiVersion && !document.body.classList.contains('plpop')) { location.reload(); return; }
+      uiVersion = s.ui_version;
+    }
+    if (s.settings_version) {
+      if (settingsVersion && s.settings_version !== settingsVersion) loadSettings();
+      settingsVersion = s.settings_version;
+    }
+    playing = s.state === 1 || s.state === 3;    // 1 playing, 3 buffering
+    $('ppicon').innerHTML = playing ? PAUSE : PLAY;
+    $('progress').style.width = s.duration ? Math.min(100, 100 * s.current_time / s.duration) + '%' : '0';
+    if (s.video_id) {
+      lastVideo = s.video_id;
+      highlight(s.video_id);
+      if (s.video_id !== loadedFor && view === 'next') loadGrid(s.video_id);
+    }
+  } catch { $('conn').textContent = 'Server not reachable'; }
+}
+
+$('restart').addEventListener('click', () => { if (!locked()) api('/api/restart', {}); });
+$('pp').addEventListener('click', () => {
+  if (locked()) return;
+  playing = !playing; $('ppicon').innerHTML = playing ? PAUSE : PLAY;
+  api('/api/cmd', { action: playing ? 'play' : 'pause' });
+});
+$('next').addEventListener('click', () => { if (!locked()) api('/api/cmd', { action: 'next' }); });
+$('plclose').addEventListener('click', () => { if (!locked()) closePlaylist(); });
+$('plpop').addEventListener('click', (e) => { if (e.target.id === 'plpop' && !locked()) closePlaylist(); });   // tap outside
+$('playall').addEventListener('click', () => { if (!locked()) playFromList(0); });
+$('pairbtn').addEventListener('click', async () => {
+  $('pairmsg').textContent = 'Linking…';
+  const r = await api('/api/pair', { code: $('code').value, name: $('tvname').value });
+  $('pairmsg').textContent = r.ok ? 'Linked! Start a video on the TV.' : (r.error || 'That code did not work - try a fresh one.');
+  if (r.ok) {
+    relinking = false; $('code').value = ''; $('tvname').value = '';
+    loadedFor = null; $('grid').innerHTML = '<div class="msg">Start a video on the TV and the choices will appear here.</div>';
+    setTimeout(() => { $('pairmsg').textContent = ''; }, 3000);
+  }
+  poll();
+});
+
+// Change TV: must be held for 2 seconds so it can't be opened by accident
+let holdTimer = null;
+const tvb = $('tvbtn');
+function holdStart(e) {
+  e.preventDefault();
+  tvb.classList.add('holding');
+  holdTimer = setTimeout(() => {
+    tvb.classList.remove('holding');
+    openPicker();
+  }, 2000);
+}
+function holdEnd() { clearTimeout(holdTimer); tvb.classList.remove('holding'); }
+tvb.addEventListener('pointerdown', holdStart);
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => tvb.addEventListener(ev, holdEnd));
+tvb.addEventListener('contextmenu', (e) => e.preventDefault());
+$('paircancel').addEventListener('click', () => { relinking = false; $('pairtitle').textContent = 'Link to the TV'; openPicker(); });
+
+// ---- TV picker ----
+async function openPicker() {
+  document.body.classList.add('picking');
+  const list = $('tvlist');
+  list.innerHTML = '<p>Loading…</p>';
+  const d = await api('/api/tvs');
+  list.innerHTML = '';
+  if (!d.tvs?.length) { list.innerHTML = '<p>No TVs saved yet.</p>'; }
+  (d.tvs || []).forEach((tv) => {
+    const row = document.createElement('div'); row.className = 'tvrow';
+    const pick = document.createElement('button');
+    pick.className = 'big pick' + (tv.id === d.active ? ' current' : '');
+    pick.textContent = (tv.id === d.active ? '✓ ' : '') + tv.name;
+    pick.addEventListener('click', async () => {
+      if (tv.id !== d.active) {
+        pick.textContent = 'Switching…';
+        await api('/api/tvs/select', { id: tv.id });
+        loadedFor = null;
+        $('grid').innerHTML = '<div class="msg">Start a video on the TV and the choices will appear here.</div>';
+      }
+      closePicker();
+    });
+    const ren = document.createElement('button'); ren.className = 'small'; ren.textContent = 'Rename';
+    ren.addEventListener('click', async () => {
+      const n = prompt('New name for this TV', tv.name);
+      if (n && n.trim()) { await api('/api/tvs/rename', { id: tv.id, name: n.trim() }); openPicker(); }
+    });
+    const del = document.createElement('button'); del.className = 'small'; del.textContent = 'Remove';
+    del.addEventListener('click', async () => {
+      if (confirm(`Remove "${tv.name}"? You'd need a new TV code to add it again.`)) {
+        await api('/api/tvs/remove', { id: tv.id }); openPicker();
+      }
+    });
+    row.append(pick, ren, del); list.append(row);
+  });
+}
+function closePicker() { document.body.classList.remove('picking'); poll(); }
+$('pickcancel').addEventListener('click', closePicker);
+$('addtv').addEventListener('click', () => {
+  document.body.classList.remove('picking');
+  relinking = true;
+  $('pairtitle').textContent = 'Add a new TV';
+  $('pairmsg').textContent = '';
+  poll();
+});
+
+// ---------- views: Up next / Home / Search / shortcuts ----------
+let view = 'next';
+let firstPoll = true;
+function setView(v, shortcutQuery) {
+  view = v;
+  document.body.dataset.view = v;
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.v === v));
+  document.querySelectorAll('.chip.short').forEach((c) => c.classList.toggle('on', v === 'shortcut' && c.dataset.q === shortcutQuery));
+  $('scroller').scrollTo({ top: 0 });
+}
+
+const res = { key: null, hasMore: false, loading: false, moreUrl: null };
+function msg(el, text) { el.innerHTML = '<div class="msg"></div>'; el.firstChild.textContent = text; }
+
+async function showResults(key, title, firstUrl, moreUrl, emptyText) {
+  res.key = key; res.hasMore = false;
+  $('restitle').textContent = title;
+  const g = $('resgrid');
+  msg(g, 'Loading…');
+  const d = await api(firstUrl);
+  if (res.key !== key) return;
+  g.innerHTML = '';
+  if (!d.items?.length) { msg(g, d.error || emptyText || 'Nothing found.'); return; }
+  d.items.forEach((it) => g.append(tile(it)));
+  highlight(lastVideo);
+  res.hasMore = !!d.has_more; res.moreUrl = moreUrl;
+  if (res.hasMore) addResSentinel();
+}
+function addResSentinel() {
+  const s = document.createElement('div'); s.id = 'resmore'; $('resgrid').append(s); resObserver.observe(s);
+}
+const resObserver = new IntersectionObserver(async (entries) => {
+  if (!entries.some((e) => e.isIntersecting) || !res.hasMore || res.loading) return;
+  res.loading = true;
+  const key = res.key;
+  const d = await api(res.moreUrl);
+  res.loading = false;
+  if (key !== res.key) return;
+  $('resmore')?.remove();
+  (d.items || []).forEach((it) => $('resgrid').append(tile(it)));
+  highlight(lastVideo);
+  res.hasMore = !!d.has_more;
+  if (res.hasMore) addResSentinel();
+}, { root: document.getElementById('scroller'), rootMargin: '600px' });
+
+function showHome() {
+  setView('home');
+  showResults('home', 'Recommended', '/api/home', '/api/home?more=1',
+    'Sign in on the setup page to see recommendations here - or use Search or a shortcut.');
+}
+function showNext() {
+  setView('next');
+  if (lastVideo && lastVideo !== loadedFor) loadGrid(lastVideo);
+}
+function runSearch(q, record) {
+  q = (q || '').trim();
+  if (!q) return;
+  $('q').value = q; $('q').blur(); $('sugg').innerHTML = '';
+  const enc = encodeURIComponent(q);
+  showResults('s:' + q, `Results for “${q}”`, `/api/search?${record ? 'record=1&' : ''}q=${enc}`, `/api/search?more=1&q=${enc}`);
+  if (record) setTimeout(loadSettings, 800);
+}
+function showSearch() {
+  setView('search');
+  if (!res.key?.startsWith('s:')) { $('restitle').textContent = ''; $('resgrid').innerHTML = ''; }
+  setTimeout(() => $('q').focus(), 50);
+}
+
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  if (locked()) return;
+  ({ search: showSearch, home: showHome, next: showNext })[t.dataset.v]();
+}));
+$('sform').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('q').value, true); });
+
+// Typing suggestions from YouTube
+let suggTimer = null;
+$('q').addEventListener('input', () => {
+  clearTimeout(suggTimer);
+  const q = $('q').value.trim();
+  if (!q) { $('sugg').innerHTML = ''; return; }
+  suggTimer = setTimeout(async () => {
+    const d = await api('/api/suggest?q=' + encodeURIComponent(q));
+    if ($('q').value.trim() !== q) return;
+    chipRow($('sugg'), d.suggestions || [], (x) => runSearch(x, true));
+  }, 250);
+});
+
+function chipRow(el, items, onTap, label) {
+  el.innerHTML = '';
+  if (!items.length) return;
+  if (label) { const l = document.createElement('div'); l.className = 'label'; l.textContent = label; el.append(l); }
+  items.forEach((x) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = x;
+    b.addEventListener('click', () => onTap(x)); el.append(b);
+  });
+}
+
+// Shortcuts + recent searches (set on the setup page)
+async function loadSettings() {
+  const d = await api('/api/settings');
+  document.body.dataset.theme = d.theme || 'midnight';
+  document.body.dataset.tile = d.tile || 'medium';
+  if (d.custom_background) document.body.style.setProperty('--custom-bg', `url("${d.custom_background}")`);
+  const box = $('shortcuts'); box.innerHTML = '';
+  (d.shortcuts || []).forEach((sc) => {
+    const b = document.createElement('button'); b.className = 'chip short'; b.dataset.q = sc.query; b.textContent = sc.label;
+    b.addEventListener('click', () => {
+      if (locked()) return;
+      setView('shortcut', sc.query);
+      const enc = encodeURIComponent(sc.query);
+      showResults('s:' + sc.query, sc.label, `/api/search?q=${enc}`, `/api/search?more=1&q=${enc}`);
+    });
+    box.append(b);
+  });
+  $('sep').hidden = !(d.shortcuts || []).length;
+  chipRow($('recent'), d.recent || [], (x) => runSearch(x, true), 'Recent searches');
+}
+
+// First load: show Up next if something is playing, otherwise Home
+const _poll = poll;
+poll = async function () {
+  await _poll();
+  if (firstPoll && document.body.classList.contains('unpaired') === false) {
+    firstPoll = false;
+    if (lastVideo) showNext(); else showHome();
+  }
+};
+setView('next');
+loadSettings();
+poll();
+setInterval(() => poll(), 2000);
+</script>
+</body>
+</html>
