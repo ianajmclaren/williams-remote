@@ -83,4 +83,4 @@ systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
 
 touch "$DEST/.installed"
 echo "=== Williams Remote installed $(date) ==="
-echo "Open http://$(hostname).local on the iPad"
+echo "Open http://$(hostname).local on the tablet"

@@ -6,6 +6,8 @@ Williams Remote turns a tablet (iPad or Android) into a simple remote for the Yo
 
 It was made by a parent for a child who has limited hand movement and can't grip a remote, but uses an iPad well. It's shared free for other families, especially SEN families, to use and adapt.
 
+**Make it your child's own:** you choose what the remote is called (e.g. *Sam's Remote*) and its address on your home network (e.g. `http://sams-remote.local`). "Williams Remote" is just the name of the project.
+
 ![The remote on a tablet](docs/remote.png)
 
 ## What it does
@@ -52,7 +54,7 @@ This takes about 10 minutes of your time, then about 20 minutes of the Pi instal
 ### Step 1: Download this project
 
 On this GitHub page, click the green **Code** button → **Download ZIP**, then unzip it.
-You get a folder called `williams-remote-main`. **Rename it to `williams-remote`.**
+You get a folder called `williams-remote-main`. **Rename it to `williams-remote`.** Keep this exact folder name, even though you'll give the remote your own name. The installer looks for it.
 
 ### Step 2: Prepare the SD card with Raspberry Pi Imager
 
@@ -62,7 +64,8 @@ You get a folder called `williams-remote-main`. **Rename it to `williams-remote`
    (Choose the 32-bit Lite version only for an original Pi Zero W.)
 4. **Storage:** choose your SD card. Double-check it's the right drive.
 5. When Imager offers **customisation**, set:
-   - **Hostname:** `williams-remote`. Type it exactly, because the tablet address depends on it.
+   - **Hostname:** this becomes the remote's address. Choose something like `sams-remote`, using only lowercase letters, numbers and hyphens, with no spaces or apostrophes. **Write it down.** Your address will be `http://sams-remote.local`.
+     (The rest of this guide uses `sams-remote` as the example. Swap in the name you chose.)
    - **Username and password:** anything you like. Write them down.
    - **Wi-Fi:** your home Wi-Fi name and password (2.4 GHz).
    - **Locale / time zone / keyboard:** your country.
@@ -88,10 +91,12 @@ When writing finishes, take the SD card out and put it back in. A drive called *
      - [ bash, /boot/firmware/williams-remote/install.sh ]
    ```
 
-4. While you're in that file, check that the `hostname:` line says `williams-remote`.
+4. While you're in that file, check that the `hostname:` line says the name you chose (e.g. `sams-remote`) and has no typing mistakes.
 5. Save the file and **eject** the card properly.
 
 > **Tip (Mac):** TextEdit may try to save "smart quotes" or rich text. Use **Format → Make Plain Text** before saving.
+
+> **Changing the address later:** connect over SSH (see Troubleshooting), run `sudo raspi-config` → *System Options* → *Hostname*, then reboot.
 
 ### Step 4: First boot
 
@@ -101,16 +106,19 @@ When writing finishes, take the SD card out and put it back in. A drive called *
 
 ### Step 5: Open the remote on the tablet
 
-1. On the tablet's browser, go to **<http://williams-remote.local>**.
-   - **Android:** some Android devices don't understand `.local` addresses. If the page won't open, find the Pi's IP address in your router's app or web page (it's listed as *williams-remote*), and use that instead, e.g. `http://192.168.1.50`.
-2. The first time, it asks for a **TV code**. On the TV, open **YouTube → Settings → Link with TV code** and type the code into the tablet. Give the TV a name, e.g. *Living room*, and tap **Link**.
+1. On the tablet's browser, go to **http://sams-remote.local**, using the hostname you chose in Step 2.
+   - **Android:** some Android devices don't understand `.local` addresses. If the page won't open, find the Pi's IP address in your router's app or web page (it's listed under the hostname you chose), and use that instead, e.g. `http://192.168.1.50`.
+2. The first time, it asks three things:
+   - **What the remote is called**, e.g. *Sam's Remote*. This shows as the title on the tablet, under the Home Screen icon, and on the TV when it connects. You can change it later on the settings page.
+   - **A name for this TV**, e.g. *Living room*.
+   - **The TV code.** On the TV, open **YouTube → Settings → Link with TV code**, type the code into the tablet, and tap **Link**.
 3. Start any video on the TV. The choices appear on the tablet.
 
 ---
 
 ## Make it feel like an app on the tablet
 
-**iPad (Safari):** open the remote, tap **Share → Add to Home Screen**, and make sure **Open as Web App** is on. A red *Remote* icon appears, which opens full screen with no address bar.
+**iPad (Safari):** open the remote, tap **Share → Add to Home Screen**, and make sure **Open as Web App** is on. The icon is labelled with the name you chose, and it opens full screen with no address bar. You can edit the label before tapping **Add**.
 
 **Android (Chrome):** open the remote, tap the **⋮** menu → **Add to Home screen** (or **Install app**).
 
@@ -124,7 +132,7 @@ Useful tablet settings for children:
 
 ## The grown-ups' settings page
 
-Open **<https://williams-remote.local/setup>** on any computer, phone or tablet at home.
+Open **https://sams-remote.local/setup** (your hostname + `/setup`) on any computer, phone or tablet at home.
 
 Your browser will warn that the connection or certificate *"isn't private"* or *"isn't trusted"*. That's expected: the Pi makes its own security certificate, and browsers only fully trust certificates from public authorities. The connection **is** encrypted. Choose **Advanced → Proceed** (or *Visit this website*).
 
@@ -132,6 +140,7 @@ Your browser will warn that the connection or certificate *"isn't private"* or *
 
 On the settings page you can:
 
+- Change the **name** of the remote
 - **Sign in to YouTube** (optional, see below)
 - Choose a **background** (Midnight, Ocean, Space, Forest, Sunset, Alphabet, Candy) or upload **your own photo**
 - Pick the **thumbnail size** (Small, Medium, Large)
@@ -192,7 +201,7 @@ On a Mac, if linking the TV fails with a certificate error, run the *Install Cer
 
 | Problem | What to try |
 |---|---|
-| `williams-remote.local` won't open | Wait the full 20 minutes after first boot. Check the Pi's green light is flickering. Make sure the tablet is on the same Wi-Fi. On Android, use the Pi's IP address instead (see Step 5). |
+| `sams-remote.local` (your address) won't open | Wait the full 20 minutes after first boot. Check the Pi's green light is flickering. Make sure the tablet is on the same Wi-Fi. On Android, use the Pi's IP address instead (see Step 5). |
 | "Connecting to TV… (is YouTube open?)" | Open the YouTube app on the TV. The remote reconnects within a few seconds. |
 | TV code doesn't work | Codes expire after a few minutes, so get a fresh one from the TV. |
 | Choices don't match the TV | Sign in on the settings page with the **same** account and profile as the TV. |
@@ -201,7 +210,7 @@ On a Mac, if linking the TV fails with a certificate error, run the *Install Cer
 **Checking the Pi over SSH** (Mac Terminal or Windows PowerShell):
 
 ```bash
-ssh <your-username>@williams-remote.local
+ssh <your-username>@sams-remote.local                     # use your hostname
 sudo tail -40 /var/log/williams-remote-install.log         # did the install finish?
 sudo journalctl -u williams-remote -u williams-feed -n 50  # what is the remote doing?
 ```

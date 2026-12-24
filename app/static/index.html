@@ -7,12 +7,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Williams Remote">
+<meta name="apple-mobile-web-app-title" content="{{APP_NAME}}">
 <meta name="theme-color" content="#101114">
-<link rel="manifest" href="/static/manifest.json">
+<link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/static/icon-180.png">
 <link rel="icon" href="/static/icon-192.png">
-<title>Williams Remote</title>
+<title>{{APP_NAME}}</title>
 <style>
   :root {
     --bg: #101114; --panel: #1b1d22; --panel2: #2a2d35; --text: #f4f4f5; --muted: #a1a1aa;
@@ -183,6 +183,8 @@
   .addtv { background: transparent; color: var(--muted); font-size: 17px; text-decoration: underline; padding: 18px; margin-top: 10px; }
   #picker .cancel, #pairing .cancel { background: var(--panel2); width: 100%; margin-top: 10px; }
   #tvname { font-size: 22px !important; letter-spacing: 0 !important; margin: 0 0 4px !important; }
+  #firstrun { display: none; } body.unpaired:not(.relinking) #firstrun { display: block; }
+  #remotename { font-size: 22px !important; letter-spacing: 0 !important; margin: 0 0 4px !important; }
   #pairing { display: none; max-width: 520px; margin: 60px auto; padding: 24px; text-align: center; }
   #pairing input { font-size: 32px; letter-spacing: 4px; text-align: center; width: 100%;
     padding: 18px; border-radius: 16px; border: 0; margin: 20px 0; }
@@ -260,7 +262,11 @@
 <section id="pairing">
   <h1 id="pairtitle">Link to the TV</h1>
   <p>On the TV, open YouTube → Settings → <b>Link with TV code</b>, then type the code here.</p>
-  <input id="tvname" autocomplete="off" maxlength="40" placeholder="Name, e.g. Living room or Hotel">
+  <div id="firstrun">
+    <p>What's the remote called? This shows on the tablet and on the TV.</p>
+    <input id="remotename" autocomplete="off" maxlength="40" placeholder="e.g. Sam's Remote">
+  </div>
+  <input id="tvname" autocomplete="off" maxlength="40" placeholder="TV name, e.g. Living room or Hotel">
   <input id="code" inputmode="numeric" autocomplete="off" placeholder="123 456 789 012">
   <button class="big" id="pairbtn">Link</button>
   <button class="big cancel" id="paircancel">Cancel</button>
@@ -483,7 +489,7 @@ $('plpop').addEventListener('click', (e) => { if (e.target.id === 'plpop' && !lo
 $('playall').addEventListener('click', () => { if (!locked()) playFromList(0); });
 $('pairbtn').addEventListener('click', async () => {
   $('pairmsg').textContent = 'Linking…';
-  const r = await api('/api/pair', { code: $('code').value, name: $('tvname').value });
+  const r = await api('/api/pair', { code: $('code').value, name: $('tvname').value, remote_name: $('remotename').value });
   $('pairmsg').textContent = r.ok ? 'Linked! Start a video on the TV.' : (r.error || 'That code did not work - try a fresh one.');
   if (r.ok) {
     relinking = false; $('code').value = ''; $('tvname').value = '';
@@ -657,6 +663,11 @@ function chipRow(el, items, onTap, label) {
 async function loadSettings() {
   const d = await api('/api/settings');
   document.body.dataset.theme = d.theme || 'midnight';
+  if (d.remote_name && !$('remotename').value) $('remotename').value = d.remote_name;
+  if (d.remote_name) {
+    document.title = d.remote_name;
+    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', d.remote_name);
+  }
   document.body.dataset.tile = d.tile || 'medium';
   if (d.custom_background) document.body.style.setProperty('--custom-bg', `url("${d.custom_background}")`);
   const box = $('shortcuts'); box.innerHTML = '';

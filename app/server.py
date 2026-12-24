@@ -19,7 +19,9 @@ import logging
 import logging.handlers
 import time
 import os
+import html
 import re
+import socket
 import ssl
 import subprocess
 import uuid
@@ -46,7 +48,12 @@ CERT_FILE = HERE / "tls_cert.pem"
 KEY_FILE = HERE / "tls_key.pem"
 SETTINGS_FILE = HERE / "settings.json"     # shortcuts + recent searches
 FEED_URL = os.environ.get("WR_FEED_URL", "http://127.0.0.1:3001")
-DEVICE_NAME = "Williams Remote"
+DEFAULT_REMOTE_NAME = "TV Remote"      # until the family sets their own, e.g. "Sam's Remote"
+
+
+def remote_name():
+    """The name the family chose (setup page or first link). Shown on the tablet and the TV."""
+    return clean(load_settings().get("remote_name"), 40) or DEFAULT_REMOTE_NAME
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 # YouTube player states
@@ -246,7 +253,7 @@ def save_auth(api, tv_id):
 
 async def lounge_loop(app):
     """Keep a live connection to YouTube on the TV, reconnecting forever."""
-    async with YtLoungeApi(DEVICE_NAME, TvListener()) as api:
+    async with YtLoungeApi(remote_name(), TvListener()) as api:
         APP["api"] = api
         data = load_tvs()
         tv = find_tv(data, data["active"])
@@ -308,8 +315,25 @@ async def feed_get(request, path, params):
 
 # ---------- HTTP handlers ----------
 
+def render_page(filename):
+    page = (STATIC / filename).read_text(encoding="utf-8")
+    return web.Response(text=page.replace("{{APP_NAME}}", html.escape(remote_name())),
+                        content_type="text/html", charset="utf-8")
+
+
 async def index(request):
-    return web.FileResponse(STATIC / "index.html")
+    return render_page("index.html")
+
+
+async def manifest(request):
+    name = remote_name()
+    return web.json_response({
+        "name": name, "short_name": name[:15], "start_url": "/", "scope": "/",
+        "display": "standalone", "orientation": "any",
+        "background_color": "#101114", "theme_color": "#101114",
+        "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"}],
+    })
 
 
 def is_private_channel(request):
@@ -322,12 +346,12 @@ async def setup_page(request):
         host = (request.host or "").split(":")[0]
         port = "" if TLS_PORT == 443 else f":{TLS_PORT}"
         raise web.HTTPFound(f"https://{host}{port}/setup")
-    return web.FileResponse(STATIC / "setup.html")
+    return render_page("setup.html")
 
 
 # ---------- shortcuts, recent searches, search ----------
 
-DEFAULT_SETTINGS = {"shortcuts": [], "recent": [], "theme": "midnight", "tile": "medium"}
+DEFAULT_SETTINGS = {"shortcuts": [], "recent": [], "theme": "midnight", "tile": "medium", "remote_name": ""}
 
 
 def load_settings():
@@ -376,6 +400,8 @@ async def set_appearance(request):
         data["theme"] = body["theme"]
     if body.get("tile") in TILE_SIZES:
         data["tile"] = body["tile"]
+    if "remote_name" in body:
+        data["remote_name"] = clean(body.get("remote_name"), 40)
     save_settings(data)
     return web.json_response({"ok": True})
 
@@ -516,10 +542,15 @@ async def pair(request):
     code = "".join(ch for ch in str(body.get("code", "")) if ch.isdigit())
     if len(code) < 8:
         return web.json_response({"ok": False, "error": "Enter the full TV code"}, status=400)
+    chosen = clean(body.get("remote_name"), 40)
+    if chosen:
+        data = load_settings()
+        data["remote_name"] = chosen
+        save_settings(data)
     name = " ".join(str(body.get("name", "")).split())[:40]
     # Pair with a fresh client so this works both first time and when adding TVs.
     try:
-        async with YtLoungeApi(DEVICE_NAME) as tmp:
+        async with YtLoungeApi(remote_name()) as tmp:
             ok = await tmp.pair(code)
             if ok:
                 auth = tmp.store_auth_state()
@@ -714,7 +745,7 @@ async def no_stale_pages(request, handler):
     """Make the iPad (especially the Home Screen app) always fetch fresh pages and data."""
     resp = await handler(request)
     p = request.path
-    if p in ("/", "/setup") or p.endswith(".html") or p.startswith("/api/"):
+    if p in ("/", "/setup", "/manifest.json") or p.endswith(".html") or p.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     elif p.startswith("/static/"):
         resp.headers["Cache-Control"] = "no-cache"      # revalidate (cheap 304 if unchanged)
@@ -731,6 +762,7 @@ def file_version(path):
 def make_app():
     app = web.Application(client_max_size=13 * 1024 * 1024, middlewares=[no_stale_pages])
     app.router.add_get("/", index)
+    app.router.add_get("/manifest.json", manifest)
     app.router.add_get("/setup", setup_page)
     app.router.add_get("/api/account", account)
     app.router.add_get("/api/settings", get_settings)
@@ -766,7 +798,7 @@ def tls_context():
         try:
             subprocess.run(
                 ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650",
-                 "-subj", "/CN=williams-remote", "-keyout", str(KEY_FILE), "-out", str(CERT_FILE)],
+                 "-subj", f"/CN={socket.gethostname()}", "-keyout", str(KEY_FILE), "-out", str(CERT_FILE)],
                 check=True, capture_output=True)
             os.chmod(KEY_FILE, 0o600)
             log.info("Created a self-signed certificate for the setup page")

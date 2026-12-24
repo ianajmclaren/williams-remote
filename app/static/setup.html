@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Williams Remote - Setup</title>
+<title>{{APP_NAME}} - Setup</title>
 <style>
   body { margin: 0; background: #101114; color: #f4f4f5; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
@@ -32,7 +32,7 @@
 </head>
 <body>
 <main>
-  <h1>Williams Remote setup</h1>
+  <h1>{{APP_NAME}} setup</h1>
   <small>For grown-ups. This page isn't linked from the remote itself. Open <code>/setup</code> on the remote's address.
   It always opens over secure https://. Your browser may warn that the certificate isn't trusted, because it's this box's own certificate. Choose <b>Advanced → Proceed</b>.</small>
 
@@ -58,6 +58,12 @@
   <p id="msg"></p>
   <small>The cookie works like a password for that YouTube account. It's stored only on the computer running the remote and is never shown again here.
   If the choices stop matching the TV after a few weeks, repeat these steps.</small>
+
+  <h2>Name</h2>
+  <p>What the remote is called. It shows as the title on the tablet, under the Home Screen icon, and on the TV when it connects.</p>
+  <div class="sc"><input class="lbl" id="rname" maxlength="40" placeholder="e.g. Sam's Remote"><button class="save" id="savername" style="margin:0">Save name</button></div>
+  <p id="namemsg"></p>
+  <small>After changing the name, re-add the Home Screen icon if you want the new name under it. The TV shows the new name the next time the remote links.</small>
 
   <h2>Look</h2>
   <p><b>Background</b></p>
@@ -140,6 +146,11 @@ async function saveLook(change) {
   $('lookmsg').textContent = 'Saved - reload the remote on the iPad to see it.';
   loadSettings();
 }
+$('savername').onclick = async () => {
+  await fetch('/api/appearance', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ remote_name: $('rname').value }) });
+  $('namemsg').textContent = 'Saved.';
+  loadSettings();
+};
 $('bgpick').onclick = () => $('bgfile').click();
 $('bgfile').onchange = async () => {
   const f = $('bgfile').files[0];
@@ -165,6 +176,8 @@ function scRow(sc = { label: '', query: '' }) {
 async function loadSettings() {
   const d = await (await fetch('/api/settings')).json();
   look = d; drawLook();
+  if (document.activeElement !== $('rname')) $('rname').value = d.remote_name || '';
+  if (d.remote_name) { document.title = d.remote_name + ' - Setup'; document.querySelector('h1').textContent = d.remote_name + ' setup'; }
   $('shortcuts').innerHTML = '';
   (d.shortcuts || []).forEach(scRow);
   if (!(d.shortcuts || []).length) scRow();
